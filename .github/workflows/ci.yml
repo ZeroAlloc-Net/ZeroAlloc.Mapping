@@ -29,21 +29,21 @@ jobs:
           global-json-file: global.json
           dotnet-version: 11.0.x
 
-      - name: Restore tools
-        run: dotnet tool restore
-
-      - name: Run GitVersion
-        id: gitversion
+      # The version goes to the build so it never claims the MSBuild default 1.0.0.
+      # release-please owns the real version: the manifest version plus a ci suffix
+      # is a valid SemVer prerelease, and only the publish workflow ships a release.
+      - name: Compute CI version
+        id: ver
         run: |
-          VERSION=$(dotnet gitversion /showvariable SemVer)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "Package version: $VERSION"
+          base=$(jq -r '."."' .release-please-manifest.json)
+          echo "version=${base}-ci.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "Package version: ${base}-ci.${GITHUB_RUN_NUMBER}"
 
       - name: Restore
         run: dotnet restore
 
       - name: Build
-        run: dotnet build --no-restore -c Release -p:Version=${{ steps.gitversion.outputs.version }}
+        run: dotnet build --no-restore -c Release -p:Version=${{ steps.ver.outputs.version }}
 
       # --collect "XPlat Code Coverage" makes vstest load coverlet's in-proc collector,
       # which writes every module's hits when the test session ends. With the runsettings
@@ -70,7 +70,7 @@ jobs:
 
       - name: Pack
         run: |
-          dotnet pack src/ZeroAlloc.Mapping/ZeroAlloc.Mapping.csproj --no-build -c Release -p:PackageVersion=${{ steps.gitversion.outputs.version }} -o ./artifacts
+          dotnet pack src/ZeroAlloc.Mapping/ZeroAlloc.Mapping.csproj --no-build -c Release -p:PackageVersion=${{ steps.ver.outputs.version }} -o ./artifacts
 
   aot-smoke:
     runs-on: ubuntu-latest
