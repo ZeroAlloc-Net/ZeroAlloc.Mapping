@@ -5,6 +5,10 @@ ZeroAlloc.Mapping is a source-generated object mapper for .NET. Consumers annota
 property assignments at compile time: no reflection, NativeAOT-safe. One NuGet package ships,
 `ZeroAlloc.Mapping`, with the generator bundled inside it.
 
+## Product-line standards
+
+This repository is part of a .NET product line. Read the [product-line standards](https://github.com/MarcelRoozekrans/product-line/blob/main/standards.md) before changing anything: they hold the rules for every product, including how to build (a failing test first, the cause before a fix, build and test output before calling work done) and what may appear in commits, pull requests and issues. Build sessions do not use superpowers. This file adds what is specific to this repository.
+
 ## Layout
 
 - `src/ZeroAlloc.Mapping` is the runtime package: attributes and `MappingError`. It multi-targets
