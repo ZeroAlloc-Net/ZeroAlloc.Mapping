@@ -42,3 +42,9 @@ public static partial class MapperlyUpdate
 {
     public static partial void Update(FlatSrc src, FlatDstMutable dst);
 }
+
+[Mapper]
+public static partial class MapperlyOrder
+{
+    public static partial OrderDto Map(Order src);
+}

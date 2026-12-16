@@ -255,7 +255,7 @@ internal static class MapEmitter
         sb.Append("    }\n");
 
         // Internal recursive overload threading the tracker.
-        sb.Append("    internal static ").Append(dstFqn).Append(" Map(").Append(srcFqn).Append(" src, global::System.Collections.Generic.IDictionary<object, object> tracker)\n");
+        sb.Append("    internal static ").Append(dstFqn).Append(" Map(").Append(srcFqn).Append(" src, global::System.Collections.Generic.Dictionary<object, object> tracker)\n");
         sb.Append("    {\n");
         sb.Append("        if (tracker.TryGetValue(src, out var __cached)) return (").Append(dstFqn).Append(")__cached;\n");
         sb.Append("        var __dst = new ").Append(dstFqn).Append("();\n");

@@ -74,9 +74,9 @@ One attribute gives you the single-object mapper and the `List<T>`, `T[]`, `IEnu
 |---|---:|---:|---:|
 | Update in place | 0 B | 0 B | 6.9× slower |
 | Polymorphic dispatch | 32 B | 32 B | 5.7× slower |
-| 1,000-item collection | 78.18 KB | 86.52 KB | 1.5× slower |
+| 1,000-item collection | 78.18 KB | 86.52 KB | 1.2× slower |
 
-Mapperly, the other source-generated mapper, allocates within 0.1 KB of ZeroAlloc.Mapping in every scenario and runs at 0.95× to 1.21× its time. The [performance page](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/blob/main/docs/performance.md) has all seven scenarios, the hand-written baseline, the per-call allocation budgets CI enforces, and how to reproduce the numbers.
+The collection row was re-measured on 2026-12-16 on an i9-12900HK laptop with .NET 10.0.16, three launches; the other rows are from the 2026-10-17 run. Mapperly, the other source-generated mapper, allocates within 0.1 KB of ZeroAlloc.Mapping in every scenario and runs at 0.95× to 1.21× its time. The [performance page](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/blob/main/docs/performance.md) has all seven scenarios, the hand-written baseline, the per-call allocation budgets CI enforces, and how to reproduce the numbers.
 
 ## Learn more
 
