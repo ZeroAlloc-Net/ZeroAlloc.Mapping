@@ -331,8 +331,10 @@ public static class Program
         var tryMap = AllocationGate.MeasureBytesPerCall(1000, () => s_sink = Mappings.TryMap(signUpOk).Value);
         Console.WriteLine($"  NativeAOT bytes per call: Map={map} TryMap={tryMap}");
 
-        AssertExact(-1, map, "[Map<OrderRequest, Order>]");
-        AssertExact(-1, tryMap, "[TryMap<SignUpRequest, User>] happy path");
+        // 32 B under NativeAOT, as under the JIT: the Order record, an int and a string.
+        AssertExact(32, map, "[Map<OrderRequest, Order>]");
+        // 24 B under NativeAOT, as under the JIT: the User record; the result struct adds nothing.
+        AssertExact(24, tryMap, "[TryMap<SignUpRequest, User>] happy path");
     }
 
     private static void AssertExact(long expected, long actual, string label)

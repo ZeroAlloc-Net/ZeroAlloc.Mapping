@@ -84,7 +84,7 @@ public void Map_FlatRecord_AllocatesExactlyTheDestination()
 }
 ```
 
-The result is written to a field so it escapes; a discarded result can be stack-allocated and would read 0. The AOT smoke sample under `samples/ZeroAlloc.Mapping.AotSmoke/` runs `AssertBudget` with an 80 B upper bound on a flat `Map` and a `TryMap` in a published Native AOT binary. It is a smoke check that the gate works under AOT, not an exact pin.
+The result is written to a field so it escapes; a discarded result can be stack-allocated and would read 0. The AOT smoke sample under `samples/ZeroAlloc.Mapping.AotSmoke/` pins a flat `Map` (32 B) and a `TryMap` (24 B) exactly with `MeasureBytesPerCall` in a published Native AOT binary. The figures equal the JIT ones.
 
 ## Native AOT
 
