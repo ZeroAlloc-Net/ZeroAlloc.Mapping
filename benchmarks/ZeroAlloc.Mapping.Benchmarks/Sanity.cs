@@ -22,6 +22,8 @@ internal static class Sanity
         CheckPolymorphic(autoMapper);
         CheckUpdateInPlace(autoMapper);
         CheckTryMap();
+        CheckNestedCollection(autoMapper);
+        CheckTryMapCollection();
     }
 
     // ----- Flat -----
@@ -180,6 +182,46 @@ internal static class Sanity
 
         var direct = ZaConv.Map(src);
         AssertEqual("TryMap: ZaConv.Map vs ZaTry.TryMap.Value", direct, result.Value);
+    }
+
+    // ----- Nested collection -----
+
+    private static void CheckNestedCollection(AutoMapper.IMapper am)
+    {
+        var src = new Order(
+            7,
+            "Ada",
+            Enumerable.Range(0, 16).Select(i => new LineItem(i, $"sku-{i}", i + 1, i * 1.5)).ToList());
+
+        var hand = HandWritten.MapOrder(src);
+        AssertOrder("Nested collection: HandWritten vs ZA", hand, ZaOrder.Map(src));
+        AssertOrder("Nested collection: HandWritten vs Mapperly", hand, MapperlyOrder.Map(src));
+        AssertOrder("Nested collection: HandWritten vs AutoMapper", hand, am.Map<OrderDto>(src));
+    }
+
+    private static void AssertOrder(string label, OrderDto expected, OrderDto actual)
+    {
+        if (expected.Id != actual.Id || !string.Equals(expected.Customer, actual.Customer, StringComparison.Ordinal)
+            || !expected.Items.SequenceEqual(actual.Items))
+        {
+            throw new InvalidOperationException($"{label}: destinations differ.");
+        }
+    }
+
+    // ----- TryMap collection -----
+
+    private static void CheckTryMapCollection()
+    {
+        var src = Enumerable.Range(0, 16)
+            .Select(i => new ConvSrc(i, nameof(Models.Status.Active), 100, "2026-05-09T12:00:00Z", "200"))
+            .ToList();
+
+        var hand = HandWritten.TryMapConvList(src);
+        var za = ZaTry.TryMap(src);
+        if (!hand.IsSuccess || !za.IsSuccess || !hand.Value.SequenceEqual(za.Value))
+        {
+            throw new InvalidOperationException("TryMap collection: HandWritten and ZA differ.");
+        }
     }
 
     // ----- helpers -----
