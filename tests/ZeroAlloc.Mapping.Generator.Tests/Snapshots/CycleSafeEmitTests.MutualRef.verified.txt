@@ -11,7 +11,7 @@ partial class M
         var __tracker = new global::System.Collections.Generic.Dictionary<object, object>(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
         return Map(src, __tracker);
     }
-    internal static global::MyApp.OrderDst Map(global::MyApp.OrderSrc src, global::System.Collections.Generic.IDictionary<object, object> tracker)
+    internal static global::MyApp.OrderDst Map(global::MyApp.OrderSrc src, global::System.Collections.Generic.Dictionary<object, object> tracker)
     {
         if (tracker.TryGetValue(src, out var __cached)) return (global::MyApp.OrderDst)__cached;
         var __dst = new global::MyApp.OrderDst();
@@ -55,7 +55,7 @@ partial class M
         var __tracker = new global::System.Collections.Generic.Dictionary<object, object>(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
         return Map(src, __tracker);
     }
-    internal static global::MyApp.CustomerDst Map(global::MyApp.CustomerSrc src, global::System.Collections.Generic.IDictionary<object, object> tracker)
+    internal static global::MyApp.CustomerDst Map(global::MyApp.CustomerSrc src, global::System.Collections.Generic.Dictionary<object, object> tracker)
     {
         if (tracker.TryGetValue(src, out var __cached)) return (global::MyApp.CustomerDst)__cached;
         var __dst = new global::MyApp.CustomerDst();

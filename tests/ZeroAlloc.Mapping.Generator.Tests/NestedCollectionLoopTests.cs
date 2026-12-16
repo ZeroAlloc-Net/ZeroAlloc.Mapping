@@ -72,6 +72,116 @@ public class NestedCollectionLoopTests
         GeneratorSnapshot.VerifyText(TestHarness.RunGenerator(source));
     }
 
+    private const string SameElementTwiceSource = """
+            namespace App;
+            public sealed record ItemSrc(int Id);
+            public sealed record ItemDst(int Id);
+            public sealed record Src(List<ItemSrc> A, List<ItemSrc> B, ItemSrc[] C, List<ItemSrc> x, List<ItemSrc> src,
+                List<ItemSrc> tracker, List<ItemSrc> __dst, ItemSrc[] __i, IEnumerable<ItemSrc> __list);
+            public sealed record Dst(List<ItemDst> A, List<ItemDst> B, ItemDst[] C, List<ItemDst> x, List<ItemDst> src,
+                List<ItemDst> tracker, List<ItemDst> __dst, ItemDst[] __i, IEnumerable<ItemDst> __list);
+            [Map<Src, Dst>]
+            [Map<ItemSrc, ItemDst>]
+            public static partial class M { }
+            """;
+
+    private const string CycleSafeNamedLikeLocalsSource = """
+            namespace App;
+            public sealed class ItemSrc { public int Id { get; set; } }
+            public sealed class ItemDst { public int Id { get; set; } }
+            public sealed class Src { public List<ItemSrc>? x { get; set; } public List<ItemSrc>? tracker { get; set; } public ItemSrc[]? __i { get; set; } public List<ItemSrc>? src { get; set; } }
+            public sealed class Dst { public List<ItemDst>? x { get; set; } public List<ItemDst>? tracker { get; set; } public ItemDst[]? __i { get; set; } public List<ItemDst>? src { get; set; } }
+            [Map<Src, Dst>(CycleSafe = true)]
+            [Map<ItemSrc, ItemDst>(CycleSafe = true)]
+            public static partial class M { }
+            """;
+
+    private const string NullableElementsSource = """
+            namespace App;
+            public sealed record Src(List<int?> Numbers, List<string?> Names, int?[] Array);
+            public sealed record Dst(List<long?> Numbers, List<string?> Names, long?[] Array);
+            [Map<Src, Dst>]
+            public static partial class M { }
+            """;
+
+    private const string GenericNestedHostSource = """
+            namespace Other { public sealed record ItemSrc(int Id); public sealed record ItemDst(int Id); }
+            namespace App
+            {
+                public sealed record Src(List<Other.ItemSrc> Items, Other.ItemSrc[] Array);
+                public sealed record Dst(List<Other.ItemDst> Items, Other.ItemDst[] Array);
+                public static class Types
+                {
+                    public sealed record Inner(int Id);
+                    public sealed record InnerDto(int Id);
+                    public sealed record Wrap(List<Inner> Inners);
+                    public sealed record WrapDto(List<InnerDto> Inners);
+                }
+                public partial class Holder<T>
+                {
+                    public static partial class Mappers<U>
+                    {
+                        [Map<Src, Dst>] [Map<Other.ItemSrc, Other.ItemDst>] [Map<Types.Wrap, Types.WrapDto>] [Map<Types.Inner, Types.InnerDto>]
+                        public static partial class Inside { }
+                    }
+                }
+            }
+            """;
+
+    private const string NestedLoopsSource = """
+            namespace App;
+            public sealed class ItemSrc { public int Id { get; set; } }
+            public sealed class GroupSrc { public ItemSrc[]? Items { get; set; } }
+            public sealed class RootSrc { public List<GroupSrc>? Groups { get; set; } }
+            [Map<RootSrc, RootSrc>(DeepClone = true, CycleSafe = true)]
+            public static partial class M { }
+            """;
+
+    public static TheoryData<string, string> EdgeCases() => new()
+    {
+        { "SameElementTwice", SameElementTwiceSource },
+        { "CycleSafeNamedLikeLocals", CycleSafeNamedLikeLocalsSource },
+        { "NullableElements", NullableElementsSource },
+        { "GenericNestedHost", GenericNestedHostSource },
+        { "NestedLoops", NestedLoopsSource },
+    };
+
+    [Theory]
+    [MemberData(nameof(EdgeCases))]
+    public void EdgeCase_CompilesCleanly(string name, string body)
+    {
+        var source = "#nullable enable\nusing ZeroAlloc.Mapping;\nusing System.Collections.Generic;\n" + body;
+        var run = TestHarness.RunGeneratorAndCompile(source);
+
+        Assert.True(run.GeneratorDiagnostics.Count == 0, name + ": " + Describe(run.GeneratorDiagnostics));
+        Assert.True(run.Errors.Count == 0, name + ": " + Describe(run.Errors));
+        Assert.True(run.Warnings.Count == 0, name + ": " + Describe(run.Warnings));
+    }
+
+    [Fact]
+    public void TwoMembersWithTheSameMapping_ShareOneHelper()
+    {
+        var output = TestHarness.RunGenerator("""
+            using ZeroAlloc.Mapping;
+            using System.Collections.Generic;
+            namespace App;
+            public sealed record ItemSrc(int Id);
+            public sealed record ItemDst(int Id);
+            public sealed record Src(List<ItemSrc> A, List<ItemSrc> B);
+            public sealed record Dst(List<ItemDst> A, List<ItemDst> B);
+            [Map<Src, Dst>]
+            [Map<ItemSrc, ItemDst>]
+            [SkipCollectionOverloads]
+            public static partial class M { }
+            """);
+
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(
+            output, @"private static [^\n]* __MapToList\d+\(", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromSeconds(5)));
+    }
+
+    private static string Describe(IEnumerable<Microsoft.CodeAnalysis.Diagnostic> diagnostics) =>
+        string.Join("; ", diagnostics.Select(d => d.ToString()));
+
     private static string Source(string mode, string from, string to)
     {
         var src = string.Format(System.Globalization.CultureInfo.InvariantCulture, from, "ItemSrc");
