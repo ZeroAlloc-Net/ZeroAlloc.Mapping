@@ -318,23 +318,26 @@ public static class Program
         Console.WriteLine("  value types: TryMap List<TSrc> success and element failure OK");
     }
 
+    // Written to a field so the result escapes; a discarded result can be stack-allocated and reads 0.
+    private static object? s_sink;
+
     private static void ExerciseAllocationGates()
     {
         // Hold one source instance outside the gate so we measure only the Map call.
         var orderRequest = new OrderRequest(1, "n");
         var signUpOk = new SignUpRequest("user@example.com");
 
-        // Budget: ~24 B for the destination record allocation; loosen for safety.
-        AllocationGate.AssertBudget(
-            budgetBytes: 80,
-            iterations: 1000,
-            action: () => { _ = Mappings.Map(orderRequest); },
-            label: "[Map<OrderRequest, Order>]");
+        var map = AllocationGate.MeasureBytesPerCall(1000, () => s_sink = Mappings.Map(orderRequest));
+        var tryMap = AllocationGate.MeasureBytesPerCall(1000, () => s_sink = Mappings.TryMap(signUpOk).Value);
+        Console.WriteLine($"  NativeAOT bytes per call: Map={map} TryMap={tryMap}");
 
-        AllocationGate.AssertBudget(
-            budgetBytes: 80,
-            iterations: 1000,
-            action: () => { _ = Mappings.TryMap(signUpOk); },
-            label: "[TryMap<SignUpRequest, User>] happy path");
+        AssertExact(-1, map, "[Map<OrderRequest, Order>]");
+        AssertExact(-1, tryMap, "[TryMap<SignUpRequest, User>] happy path");
+    }
+
+    private static void AssertExact(long expected, long actual, string label)
+    {
+        if (expected != actual)
+            throw new InvalidOperationException($"{label}: allocates {actual} B per call, expected {expected} B");
     }
 }
