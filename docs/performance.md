@@ -166,12 +166,14 @@ Affinity=00000000000000010100  LaunchCount=3
 
 ### Collection
 
-| Method | Ratio | Allocated |
-|---|---:|---:|
-| HandWritten_ | 1.00 | 78.18 KB |
-| ZeroAlloc_ | 1.03 | 78.18 KB |
-| Mapperly_ | 1.25 | 78.25 KB |
-| AutoMapper_ | 1.57 | 86.52 KB |
+Re-measured 2026-12-16, see the machine label under the table.
+
+| Method | Ratio | Launch range | Allocated |
+|---|---:|---:|---:|
+| HandWritten_ | 1.00 | | 80,056 B |
+| ZeroAlloc_ | 1.07 | 1.00–1.16 | 80,056 B |
+| Mapperly_ | 1.13 | 1.05–1.22 | 80,128 B |
+| AutoMapper_ | 1.22 | 1.14–1.33 | 88,600 B |
 
 ### Polymorphic
 
@@ -201,6 +203,38 @@ Affinity=00000000000000010100  LaunchCount=3
 
 <!-- BENCH:END -->
 
+The Collection table above and the two tables below were re-measured on 2026-12-16 on a dedicated
+laptop, on AC power in the high performance plan: 12th Gen Intel Core i9-12900HK, Windows 11
+10.0.26300, .NET SDK 11.0.101 running .NET 10.0.16, BenchmarkDotNet 0.15.8, three launches
+(`--launchCount 3`), not pinned to cores. `Ratio` is the mean of the per-launch ratios against the hand-written
+mapper in the same run, and the allocations are bytes per call. The other scenarios were measured on
+2026-10-17 as described at the top of the block.
+
+### NestedCollectionBench
+
+A nested collection member, mapped by the generated direct loop, with the hand-written loop as baseline.
+
+| Method | Ratio | Launch range | Allocated |
+|---|---:|---:|---:|
+| HandWritten_ | 1.00 | | 864 B |
+| ZeroAlloc_ | 0.94 | 0.94–0.95 | 864 B |
+| Mapperly_ | 0.98 | 0.97–0.98 | 864 B |
+| AutoMapper_ | 1.62 | 1.61–1.63 | 1,008 B |
+
+The generated nested loop allocates exactly what the hand-written one does and is as fast. The
+top-level `CollectionBench` above, a loop over 1,000 items, runs at 1.07× in this run, so the nested
+shape is not slower than the top-level one. No run of the code before the change was made, so this
+shows the state after it.
+
+### TryMapCollectionBench
+
+`TryMap` over a collection where every element succeeds, against a hand-written loop.
+
+| Method | Ratio | Launch range | Allocated |
+|---|---:|---:|---:|
+| HandWritten_ | 1.00 | | 952 B |
+| ZeroAlloc_ | 1.00 | 1.00–1.01 | 952 B |
+
 ### Caveats
 
 - **Allocation column, checked per thread.** In this run BenchmarkDotNet reported 0 B for three rows in which Gen0 collections happened: FlatConversion Mapperly, Polymorphic AutoMapper and TryMap HandWritten. Re-runs moved the false zeros to other rows, and once reported 530 B and 1,167 B for a 48 B row, in the two scenarios that parse dates and numbers. Every row in those scenarios was re-measured with `GC.GetAllocatedBytesForCurrentThread()` over a million calls, the method `AllocationGate` uses, and the table shows those values: each conversion row allocates exactly its 48 B result. `tools/import-benchmarks.ps1` now refuses to publish a row that reports no allocation while Gen0 collections happened.
@@ -226,7 +260,7 @@ rm -rf benchmarks/ZeroAlloc.Mapping.Benchmarks/generated
 
 - **HandWritten** is the speed-of-light. ZeroAlloc.Mapping should match it (or be within noise) for FlatIdentity and UpdateInPlace.
 - **Mapperly** should be within ~30% of ZeroAlloc.Mapping on most scenarios — both are source generators emitting nearly identical IL, so any large gap is worth investigating. In this run it lands at 0.95×–1.21× ZeroAlloc.Mapping's time.
-- **AutoMapper** lands 1.3×–5.7× the hand-written baseline on the single-object scenarios above and 6.1× on update-in-place, where ZeroAlloc.Mapping stays within 0.88×–1.01× of it. On the 1,000-item collection AutoMapper takes 1.57× and allocates 86.52 KB against 78.18 KB; on every other scenario all four mappers allocate the same. The time gap is the cost of runtime expression-tree compilation and per-call rule lookup.
+- **AutoMapper** lands 1.3×–5.7× the hand-written baseline on the single-object scenarios above and 6.1× on update-in-place, where ZeroAlloc.Mapping stays within 0.88×–1.01× of it. On the 1,000-item collection AutoMapper takes 1.22× and allocates 88,600 B against 80,056 B; on every other scenario all four mappers allocate the same. The time gap is the cost of runtime expression-tree compilation and per-call rule lookup.
 - The `Allocated` column is the load-bearing one for "zero-allocation" claims. If ZeroAlloc.Mapping shows non-zero bytes, the destination type itself is being measured (records allocate; structs don't) — see the budget table above for per-shape baselines.
 - Differences of a few percent between the source-generated rows are within the spread between launches; the headline is the UpdateInPlace ratio (6.10× for AutoMapper).
 
