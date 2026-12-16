@@ -13,31 +13,36 @@ The generator emits direct property assignments at compile time. There is no ref
 
 Per-call allocation therefore reduces to:
 
-- The destination instance itself (~24-80 B for a small record).
+- The destination instance itself (24 B for a record of an int or a string, 32 B for one of an int and a string).
 - Any conversion path's BCL allocations (`decimal.Parse` with a non-Invariant culture, `int.Parse(string)`, etc.).
 - Zero closure or delegate overhead — the generated body is plain straight-line code.
 
-`[TryMap<,>]` adds the `Result<TDestination, MappingError>` wrapper allocation; `[BeforeMap]`/`[AfterMap]` hooks add nothing if the bodies are empty.
+`[TryMap<,>]` allocates the destination and nothing else: `Result<TDestination, MappingError>` and `MappingError` are structs, so a successful call costs the same as the hand-written constructor call. A failed call pays for the exception the destination's constructor threw. `[BeforeMap]`/`[AfterMap]` hooks add nothing if the bodies are empty.
 
 ## Allocation budget
 
-Every entry below is enforced by `tests/ZeroAlloc.Mapping.Tests/AllocationBudgetTests.cs`. The CI gate fails if any path regresses.
+Every entry below is enforced by `tests/ZeroAlloc.Mapping.Tests/AllocationBudgetTests.cs` and is exact: the test measures the call and compares with equality, so a single extra object fails it. Where the figure is the cost of the destination, the test also measures a hand-built destination and requires the same number. Numbers are for .NET 10.
 
-| Path | Budget (B/call) | Iterations | Notes |
-|---|---|---|---|
-| `[Map<,>]` flat | 80 | 1000 | Destination record only |
-| `[Map<,>]` flat repeated | 80 | 5000 | Same path, more iterations |
-| `[TryMap<,>]` happy | 120 | 1000 | + `Result<,>` wrapper |
-| `[TryMap<,>]` happy repeated | 120 | 5000 | Sustained throughput |
-| `[TryMap<,>]` deny | 1024 | 1000 | Exception + stack-trace string dominate |
-| `[Map<,>]` with hooks | 80 | 1000 | Empty `[BeforeMap]`/`[AfterMap]` add no overhead |
-| `[ReverseMap<,>]` forward | 80 | 1000 | Same as flat — desugars to `[Map<,>]` |
-| `[Map<,>]` flatten | 80 | 1000 | `Outer.Nested.Value` is a property access, no allocation |
-| `[Map<,>]` update-in-place | 0 | 1000 | No destination alloc; only field writes (caller supplies buffer) |
-| `[Map<,>]` with `[MappingCulture]` | 256 | 1000 | `decimal.Parse` non-Invariant overhead (~160 B BCL) |
-| `[PolymorphicMap<,>]` dispatch | 96 | 1000 | + runtime type-test |
-| `[Map<,>]` `List<T>` overload (50 elements) | 2200 | 200 | List wrapper + backing array + 50 dst records |
-| `[Map<,>]` `IEnumerable<T>` lazy | 96 | 1000 | LINQ `Select` iterator, no enumeration |
+| Path | Bytes per call | What it is |
+|---|---|---|
+| `[Map<,>]` flat | 32 | The destination record (an int and a string) |
+| `[TryMap<,>]` happy | 24 | The destination record; the result struct adds nothing |
+| `[TryMap<,>]` nested | 56 | The outer and the nested destination |
+| `[TryMap<,>]` nested collection, 2 elements | 112 | The destination, its array and two element records |
+| `[TryMap<,>]` deny | 336 | The exception the constructor throws; no hand-built equivalent |
+| `[Map<,>]` with hooks | 32 | Empty `[BeforeMap]`/`[AfterMap]` add nothing |
+| `[ReverseMap<,>]` forward | 24 | Same as flat, desugars to `[Map<,>]` |
+| `[Map<,>]` flatten | 24 | `Outer.Nested.Value` is a property access, no allocation |
+| `[Map<,>]` update-in-place | 0 | The caller supplies the destination; only field writes |
+| `[Map<,>]` with `[MappingCulture]` | 64 | The destination plus what `decimal.Parse` allocates for a non-Invariant culture; the same as calling it by hand |
+| `[PolymorphicMap<,>]` dispatch | 24 | The destination record; the type test allocates nothing |
+| `[Map<,>]` `List<T>` overload, 50 elements | 2056 | A sized list and its array (456 B) plus 50 destination records |
+| `[Map<,>]` `IEnumerable<T>` lazy | 72 | The `Enumerable.Select` iterator; the same as a hand-written `Select` |
+| `[Map<,>(CycleSafe = true)]`, self-cycle | 248 | The tracker dictionary after one entry plus the destination |
+| `[Map<,>(DeepClone = true)]` `List<T>` of 50 | 2088 | A sized list plus 50 cloned elements and the destination |
+| `[Map<,>(DeepClone = true, CycleSafe = true)]`, 10-node ring | 1312 | The tracker grown to ten entries plus ten clones |
+
+`tests/ZeroAlloc.Mapping.Tests/TryMapCollectionBudgetTests.cs` holds the top-level `TryMap` collection overloads to their destination in the same way, over 16 elements that all succeed: a `List<T>` or an `IEnumerable<T>` source costs 568 B (a sized list and 16 records), a `T[]` or an `IReadOnlyList<T>` source 536 B (an array and 16 records). The failure list is created when the first element fails, so the happy path pays nothing for it.
 
 `tests/ZeroAlloc.Mapping.Tests/NestedCollectionBudgetTests.cs` holds a nested collection member to exactly its destination. Each budget is the measured cost of building the same destination by hand, so there is no headroom: a LINQ iterator, a closure or a re-grown list fails the test.
 
@@ -50,37 +55,36 @@ Every entry below is enforced by `tests/ZeroAlloc.Mapping.Tests/AllocationBudget
 | `[Map<,>(DeepClone = true)]` | destination | `List<T>` and `T[]` members |
 | `[Map<,>(DeepClone = true, CycleSafe = true)]` | tracker + destination | `List<T>` of `T[]` members |
 
-A few notes pulled directly from the test fixtures:
-
-- The deny path's 1024 B/call cap is a generous-but-tight bound dominated by the exception's stack-trace string. The point is not "tight" — it's "not 10 KB".
-- The `[MappingCulture]` 256 B budget reflects `decimal.Parse(string, IFormatProvider)` allocating ~160 B for its internal `NumberBuffer` when handed a non-Invariant culture; the destination record itself is ~24 B. `CultureInfo.GetCultureInfo` is cached.
-- The 50-element `List<T>` overload measures ~2056 B/call on .NET 10: 1200 B for fifty destination records, ~424 B for the `T[]` backing array (allocated eagerly by `List<T>(capacity)`), and a ~40 B `List<T>` header. Budget set at 2200 B for headroom.
-- The `IEnumerable<T>` overload returns `Enumerable.Select` and allocates only the `SelectIListIterator<,>` (~56 B) plus a captured delegate. No mapping work happens until the consumer enumerates.
+The deny path has no hand-built equivalent, so its 336 B is pinned as measured. It is the exception object, its message and its stack trace, which is why a deny-heavy workload should not be a hot path.
 
 ## Methodology
 
-The gate is `samples/ZeroAlloc.Mapping.AotSmoke/Internal/AllocationGate.cs`:
+The gates use `AllocationGate` from the [`ZeroAlloc.TestHelpers`](https://www.nuget.org/packages/ZeroAlloc.TestHelpers) package, which the test projects reference as source.
 
 ```csharp
+public static long MeasureBytesPerCall(int iterations, Action action);
 public static void AssertBudget(int budgetBytes, int iterations, Action action, string label);
 ```
 
-It warms with two action calls, forces a full GC, snapshots `GC.GetAllocatedBytesForCurrentThread()`, runs the action `iterations` times, and asserts the delta is less than `budgetBytes * iterations`. The thread-local counter avoids cross-test interference; the warm-up tolerates static-ctor / first-call JIT cost.
+`MeasureBytesPerCall` runs the action until tiered compilation has settled and two consecutive windows read the same, then returns the bytes allocated per call, taken from the thread-local `GC.GetAllocatedBytesForCurrentThread()` counter. Waiting for tier-up matters: the first calls run unoptimised code, and the JIT puts an object that never leaves the optimised method on the stack, so a gate that measured too early or let the result be discarded would read a figure that the running application never sees. `AssertBudget` is an upper bound, not an equality. The mapping gates compare `MeasureBytesPerCall` with an exact figure.
 
 Typical use:
 
 ```csharp
+private static object? s_sink;
+
 [Fact]
-public void Map_FlatRecord_WithinBudget()
+public void Map_FlatRecord_AllocatesExactlyTheDestination()
 {
     var req = new OrderRequest(42, "n");
-    AllocationGate.AssertBudget(80, 1000,
-        () => _ = BudgetMappings.Map(req),
-        "[Map<OrderRequest, Order>]");
+    var generated = AllocationGate.MeasureBytesPerCall(1000, () => s_sink = BudgetMappings.Map(req));
+    var handBuilt = AllocationGate.MeasureBytesPerCall(1000, () => s_sink = new Order(req.Id, req.Notes));
+    Assert.Equal(32, generated);
+    Assert.Equal(generated, handBuilt);
 }
 ```
 
-The harness lives in the AOT smoke sample because it's also exercised under Native AOT — the same gate that catches a regression in Debug also catches it in a published binary.
+The result is written to a field so it escapes; a discarded result can be stack-allocated and would read 0. The AOT smoke sample under `samples/ZeroAlloc.Mapping.AotSmoke/` runs the same gate in a published Native AOT binary.
 
 ## Native AOT
 

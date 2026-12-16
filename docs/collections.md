@@ -107,7 +107,7 @@ var result = M.TryMap(new List<SignUpRequest>
 
 Path concatenation is faithful: if a per-element failure carries a nested path like `Profile.Address.City`, the aggregate child becomes `[1].Profile.Address.City`. `(root)` on the inner error collapses to just `[1]` on the outer.
 
-The lazy `IEnumerable<TSrc>` overload still materialises eagerly under `[TryMap]` — there is no streaming `Result<IEnumerable<...>>` story. The generator allocates a `List<TDst>` internally, drives the projection to completion, and returns the materialised list typed as `IEnumerable<TDst>`.
+The lazy `IEnumerable<TSrc>` overload still materialises eagerly under `[TryMap]` — there is no streaming `Result<IEnumerable<...>>` story. The generator allocates a `List<TDst>` internally, sized from the source when it knows its count, drives the projection to completion, and returns the materialised list typed as `IEnumerable<TDst>`.
 
 ## Nested Element Mapping
 
@@ -125,13 +125,13 @@ public sealed record Order(int Id, List<OrderItem> Items);
 public static partial class M { }
 ```
 
-The generator finds `[Map<OrderItemRequest, OrderItem>]` on the same class and maps the member with a `for` loop that calls the element mapper:
+The generator finds `[Map<OrderItemRequest, OrderItem>]` on the same class and maps the member with a `for` loop that calls the element mapper directly:
 
 ```csharp
-Items: __MapToList<OrderItemRequest, OrderItem>(src.Items, static x => Map(x))
+Items: __MapToList0(src.Items)
 ```
 
-`__MapToList` and `__MapToArray` are private helpers the generator adds to the class, only for the shapes the class uses. They size the destination from the source's `Count` or `Length` and fill it in order, so the member allocates exactly its destination collection and elements: no LINQ iterator, no re-grown list, and no delegate, because a `static` lambda is cached. Every collection shape works on either side: `List<T>`, `T[]`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>` and `IEnumerable<T>`. An array destination gets a `T[]`, every other destination a `List<T>`. A source typed as an interface is still walked by index when it is a list at runtime; one that can only be enumerated is presized when it knows its count. A `null` source collection throws `ArgumentNullException`. No reflection, no DI, no registration step; the wiring is resolved at compile time from the attributes on the class. The same loops serve `CycleSafe` and `DeepClone` mappings, and the element conversion below.
+`__MapToList0`, `__MapToArray1` and so on are private helpers the generator adds to the class, one per distinct member mapping; members that map identically share one. The element mapping is written into the loop body, so the call to `Map` is a direct call the JIT can inline. The helpers size the destination from the source's `Count` or `Length` and fill it in order, so the member allocates exactly its destination collection and elements: no LINQ iterator, no re-grown list, and no delegate. Every collection shape works on either side: `List<T>`, `T[]`, `IList<T>`, `IReadOnlyList<T>`, `ICollection<T>`, `IReadOnlyCollection<T>` and `IEnumerable<T>`. An array destination gets a `T[]`, every other destination a `List<T>`. A source typed as an interface is still walked by index when it is a list at runtime; one that can only be enumerated is presized when it knows its count. A `null` source collection throws `ArgumentNullException`. No reflection, no DI, no registration step; the wiring is resolved at compile time from the attributes on the class. The same loops serve `CycleSafe` and `DeepClone` mappings, and the element conversion below.
 
 This composes the same way for nested object properties (not collections) — declare `[Map<CustomerRequest, Customer>]` alongside the outer mapping and the generator chains the sibling call automatically.
 
