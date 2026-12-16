@@ -42,7 +42,7 @@ Every entry below is enforced by `tests/ZeroAlloc.Mapping.Tests/AllocationBudget
 | `[Map<,>(DeepClone = true)]` `List<T>` of 50 | 2088 | A sized list plus 50 cloned elements and the destination |
 | `[Map<,>(DeepClone = true, CycleSafe = true)]`, 10-node ring | 1312 | The tracker grown to ten entries plus ten clones |
 
-`tests/ZeroAlloc.Mapping.Tests/TryMapCollectionBudgetTests.cs` holds the top-level `TryMap` collection overloads to their destination in the same way, over 16 elements that all succeed: a `List<T>` or an `IEnumerable<T>` source costs 568 B (a sized list and 16 records), a `T[]` or an `IReadOnlyList<T>` source 536 B (an array and 16 records). The failure list is created when the first element fails, so the happy path pays nothing for it.
+`tests/ZeroAlloc.Mapping.Tests/TryMapCollectionBudgetTests.cs` holds the top-level `TryMap` collection overloads to their destination in the same way, over 16 elements that all succeed: a `List<T>` source, or an `IEnumerable<T>` source that knows its count, costs 568 B (a sized list and 16 records; an iterator that cannot report its count grows the list from the default capacity and costs more), a `T[]` or an `IReadOnlyList<T>` source 536 B (an array and 16 records). The failure list is created when the first element fails, so the happy path pays nothing for it.
 
 `tests/ZeroAlloc.Mapping.Tests/NestedCollectionBudgetTests.cs` holds a nested collection member to exactly its destination. Each budget is the measured cost of building the same destination by hand, so there is no headroom: a LINQ iterator, a closure or a re-grown list fails the test.
 
@@ -84,7 +84,7 @@ public void Map_FlatRecord_AllocatesExactlyTheDestination()
 }
 ```
 
-The result is written to a field so it escapes; a discarded result can be stack-allocated and would read 0. The AOT smoke sample under `samples/ZeroAlloc.Mapping.AotSmoke/` runs the same gate in a published Native AOT binary.
+The result is written to a field so it escapes; a discarded result can be stack-allocated and would read 0. The AOT smoke sample under `samples/ZeroAlloc.Mapping.AotSmoke/` runs `AssertBudget` with an 80 B upper bound on a flat `Map` and a `TryMap` in a published Native AOT binary. It is a smoke check that the gate works under AOT, not an exact pin.
 
 ## Native AOT
 
