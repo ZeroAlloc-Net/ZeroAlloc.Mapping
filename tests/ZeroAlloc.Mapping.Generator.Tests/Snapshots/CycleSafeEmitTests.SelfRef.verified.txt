@@ -11,7 +11,7 @@ partial class M
         var __tracker = new global::System.Collections.Generic.Dictionary<object, object>(global::System.Collections.Generic.ReferenceEqualityComparer.Instance);
         return Map(src, __tracker);
     }
-    internal static global::MyApp.NodeDst Map(global::MyApp.Node src, global::System.Collections.Generic.IDictionary<object, object> tracker)
+    internal static global::MyApp.NodeDst Map(global::MyApp.Node src, global::System.Collections.Generic.Dictionary<object, object> tracker)
     {
         if (tracker.TryGetValue(src, out var __cached)) return (global::MyApp.NodeDst)__cached;
         var __dst = new global::MyApp.NodeDst();

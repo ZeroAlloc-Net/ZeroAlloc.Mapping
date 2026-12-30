@@ -8,7 +8,7 @@ partial class M
         global::System.ArgumentNullException.ThrowIfNull(src);
         var __dst = new global::Order(
             Id: src.Id,
-            Items: __MapToList<global::OrderItemRequest, global::OrderItem>(src.Items, static x => Map(x))
+            Items: __MapToList0(src.Items)
         );
         return __dst;
     }
@@ -78,12 +78,15 @@ partial class M
             __dst[i] = Map(src[i]);
         return __dst;
     }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.List<TSrc> src, global::System.Func<TSrc, TDst> map)
+    private static global::System.Collections.Generic.List<global::OrderItem> __MapToList0(global::System.Collections.Generic.List<global::OrderItemRequest> src)
     {
         global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new global::System.Collections.Generic.List<TDst>(src.Count);
-        for (int i = 0; i < src.Count; i++)
-            __dst.Add(map(src[i]));
+        var __dst = new global::System.Collections.Generic.List<global::OrderItem>(src.Count);
+        for (int __i = 0; __i < src.Count; __i++)
+        {
+            global::OrderItemRequest x = src[__i];
+            __dst.Add(Map(x));
+        }
         return __dst;
     }
 }

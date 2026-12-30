@@ -37,6 +37,9 @@ public sealed class BenchmarkProfile : Profile
             .ForMember(d => d.City, o => o.MapFrom(s => s.Customer.Address.City))
             .ForMember(d => d.Zip, o => o.MapFrom(s => s.Customer.Address.Zip));
 
+        CreateMap<LineItem, LineItemDto>();
+        CreateMap<Order, OrderDto>();
+
         CreateMap<Animal, AnimalDto>()
             .Include<Dog, DogDto>()
             .Include<Cat, CatDto>()

@@ -219,7 +219,7 @@ Three boolean properties on `[Map<TSrc, TDst>]` toggle additional emission shape
 | Property | What it adds | Reference |
 |---|---|---|
 | `Projection = true` | Static `Expression<Func<TSrc, TDst>>` property suitable for `IQueryable.Select(...)` (EF Core). | [IQueryable Projection](iqueryable-projection.md) |
-| `CycleSafe = true` | Paired entry + recursive overload that threads an `IDictionary<object, object>` tracker to break cycles in object graphs. | [Cycle-Safe Mapping](cycle-safe-mapping.md) |
+| `CycleSafe = true` | Paired entry + recursive overload that threads an `Dictionary<object, object>` tracker to break cycles in object graphs. | [Cycle-Safe Mapping](cycle-safe-mapping.md) |
 | `DeepClone = true` | Walks the reachable type graph at generator time and emits literal `new T { ... }` clones for every reachable type. | [Deep Clone](deep-clone.md) |
 
 The properties are independent and (with a few constraints) compose: `DeepClone = true` with `CycleSafe = true` for cyclic clone graphs is the canonical combination. `Projection = true` is incompatible with hooks, `[MappingCulture]`, and `[PolymorphicMap<,>]` — see [ZAMP017](diagnostics.md#zamp017--mapprojection--true-uses-a-feature-ef-core-cannot-translate).

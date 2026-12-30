@@ -136,85 +136,114 @@ public class AllocationBudgetTests
             AllocationGate.AssertBudget(0, 0, () => { }, "zero-iter"));
     }
 
-    // ---- 5 mapping-budget tests ----
+    // ---- exact budgets ----
+    //
+    // Every figure below is measured with MeasureBytesPerCall (TestHelpers waits for tier-up, so it
+    // is the optimised-code cost) and compared with equality, so a regression of a single object
+    // fails. Results are written to s_sink: a discarded result that never escapes is put on the
+    // stack by the JIT and would read as 0. Where the figure is the cost of the destination, the
+    // test also measures a hand-built destination and requires the same number.
 
     [Fact]
-    public void Map_OrderRequestToOrder_FlatRecord_WithinBudget()
+    public void Map_OrderRequestToOrder_FlatRecord_AllocatesExactlyTheDestination()
     {
         var req = new OrderRequest(42, "n");
-        AllocationGate.AssertBudget(80, 1000, () => _ = BudgetMappings.Map(req), "[Map<OrderRequest, Order>]");
+        // 32 B: the Order record, 16 B header + string reference + int. Was 80 B.
+        AssertExact(32, 1000, () => s_sink = BudgetMappings.Map(req), () => s_sink = new Order(req.Id, req.Notes),
+            "[Map<OrderRequest, Order>]");
     }
 
     [Fact]
-    public void TryMap_HappyPath_WithinBudget()
+    public void TryMap_HappyPath_AllocatesExactlyTheDestination()
     {
         var req = new SignUpRequest("user@example.com");
-        AllocationGate.AssertBudget(120, 1000, () => _ = BudgetMappings.TryMap(req), "[TryMap] happy");
+        // 24 B: the SignedUpUser record. The Result struct and the BudgetEmail struct add nothing. Was 120 B.
+        AssertExact(24, 1000, () => s_sink = BudgetMappings.TryMap(req).Value,
+            () => s_sink = new SignedUpUser(new BudgetEmail(req.Email)), "[TryMap] happy");
     }
 
     [Fact]
-    public void TryMap_NestedTryMap_HappyPath_WithinBudget()
+    public void TryMap_NestedTryMap_HappyPath_AllocatesExactlyTheDestinations()
     {
-        // The outer and the nested destination; the chain itself allocates nothing more.
+        // 56 B: the outer and the nested destination, 32 B and 24 B; the chain allocates nothing more. Was 120 B.
         var req = new TryMapChain.Outer(1, new TryMapChain.Inner("a@b"));
-        AllocationGate.AssertBudget(120, 1000, () => _ = TryMapChain.ChainMappings.TryMap(req), "[TryMap] nested happy");
+        AssertExact(56, 1000, () => s_sink = TryMapChain.ChainMappings.TryMap(req).Value,
+            () => s_sink = new TryMapChain.OuterDto(req.Id, new TryMapChain.InnerDto(new TryMapChain.NonEmpty(req.Child.Value))),
+            "[TryMap] nested happy");
     }
 
     [Fact]
-    public void TryMap_NestedCollection_HappyPath_WithinBudget()
+    public void TryMap_NestedCollection_HappyPath_AllocatesExactlyTheDestinations()
     {
-        // The destination, its array and two elements; no failure list on the happy path.
+        // 112 B: the destination 24 B, its InnerDto[2] 40 B and two InnerDto 24 B each; no failure list
+        // on the happy path. Was 200 B.
         var req = new TryMapChain.Batch(new List<TryMapChain.Inner> { new("a"), new("b") });
-        AllocationGate.AssertBudget(200, 1000, () => _ = TryMapChain.ChainMappings.TryMap(req), "[TryMap] nested collection happy");
+        AssertExact(112, 1000, () => s_sink = TryMapChain.ChainMappings.TryMap(req).Value,
+            () =>
+            {
+                var items = new TryMapChain.InnerDto[req.Items.Count];
+                for (var i = 0; i < items.Length; i++) items[i] = new TryMapChain.InnerDto(new TryMapChain.NonEmpty(req.Items[i].Value));
+                s_sink = new TryMapChain.BatchDto(items);
+            },
+            "[TryMap] nested collection happy");
     }
 
     [Fact]
-    public void TryMap_DenyPath_WithinBudget()
+    public void TryMap_DenyPath_AllocatesExactly()
     {
         var req = new SignUpRequest("");
-        // Deny path throws + catches an Exception → stack-trace string + Exception instance dominate.
-        // 1 KB/call is a generous-but-tight cap; ensures we don't regress to e.g. 10 KB.
-        AllocationGate.AssertBudget(1024, 1000, () => _ = BudgetMappings.TryMap(req), "[TryMap] deny");
+        // 336 B: the deny path throws and catches an ArgumentException, so the exception object, its
+        // message and the stack trace dominate. There is no hand-built destination to compare with.
+        // Was 1024 B.
+        Assert.Equal(336, AllocationGate.MeasureBytesPerCall(1000, () => _ = BudgetMappings.TryMap(req)));
     }
 
     [Fact]
-    public void Map_HappyPath_RepeatedCall_WithinBudget()
+    public void Map_HappyPath_RepeatedCall_AllocatesExactlyTheDestination()
     {
         var req = new OrderRequest(1, "x");
-        AllocationGate.AssertBudget(80, 5000, () => _ = BudgetMappings.Map(req), "[Map] repeated");
+        // 32 B, as above, over 5000 calls. Was 80 B.
+        Assert.Equal(32, AllocationGate.MeasureBytesPerCall(5000, () => s_sink = BudgetMappings.Map(req)));
     }
 
     [Fact]
-    public void TryMap_HappyPath_RepeatedCall_WithinBudget()
+    public void TryMap_HappyPath_RepeatedCall_AllocatesExactlyTheDestination()
     {
         var req = new SignUpRequest("a@b.com");
-        AllocationGate.AssertBudget(120, 5000, () => _ = BudgetMappings.TryMap(req), "[TryMap] repeated happy");
+        // 24 B, as above, over 5000 calls. Was 120 B.
+        Assert.Equal(24, AllocationGate.MeasureBytesPerCall(5000, () => s_sink = BudgetMappings.TryMap(req).Value));
     }
 
-    // ---- 3 v1-extension feature budgets ----
+    // ---- v1-extension features ----
 
     [Fact]
-    public void Map_With_BeforeAfterHooks_WithinBudget()
+    public void Map_With_BeforeAfterHooks_AllocatesExactlyTheDestination()
     {
         var req = new OrderRequest(1, "n");
-        AllocationGate.AssertBudget(80, 1000, () => _ = BudgetMappings.Map(req), "[Map] with hooks");
+        // 32 B: the empty hooks add nothing. Was 80 B.
+        AssertExact(32, 1000, () => s_sink = BudgetMappings.Map(req), () => s_sink = new Order(req.Id, req.Notes),
+            "[Map] with hooks");
     }
 
     [Fact]
-    public void Map_Reverse_WithinBudget()
+    public void Map_Reverse_AllocatesExactlyTheDestination()
     {
         var fwd = new BudgetFwd(7);
-        AllocationGate.AssertBudget(80, 1000, () => _ = BudgetReverseFixtures.Map(fwd), "[ReverseMap] forward");
+        // 24 B: the BudgetRev record, 16 B header + int, padded. Was 80 B.
+        AssertExact(24, 1000, () => s_sink = BudgetReverseFixtures.Map(fwd), () => s_sink = new BudgetRev(fwd.X),
+            "[ReverseMap] forward");
     }
 
     [Fact]
-    public void Map_With_Flattening_WithinBudget()
+    public void Map_With_Flattening_AllocatesExactlyTheDestination()
     {
         var outer = new BudgetOuter(new BudgetInner(42));
-        AllocationGate.AssertBudget(80, 1000, () => _ = BudgetFlattenFixtures.Map(outer), "[MapProperty] flatten");
+        // 24 B: the BudgetFlat record. Was 80 B.
+        AssertExact(24, 1000, () => s_sink = BudgetFlattenFixtures.Map(outer),
+            () => s_sink = new BudgetFlat(outer.Nested.Value), "[MapProperty] flatten");
     }
 
-    // ---- 3 v1.2-extension feature budgets ----
+    // ---- v1.2-extension features ----
 
     [Fact]
     public void Map_UpdateInPlace_AllocatesNothing()
@@ -223,101 +252,131 @@ public class AllocationBudgetTests
         // allocates nothing. The README promises zero destination allocation; this pins it.
         var src = new BudgetUpdateSrc(1, "n");
         var dst = new BudgetUpdateDst { Id = 0, Notes = "" };
-        AllocationGate.AssertBudget(0, 1000, () => BudgetUpdateFixtures.Map(src, dst), "[Map] update-in-place");
+        Assert.Equal(0, AllocationGate.MeasureBytesPerCall(1000, () => { BudgetUpdateFixtures.Map(src, dst); s_sink = dst; }));
     }
 
     [Fact]
-    public void Map_With_MappingCulture_WithinBudget()
+    public void Map_With_MappingCulture_AllocatesExactlyTheDestinationAndTheParse()
     {
         var src = new BudgetCultureSrc("12,34");
-        // Budget loosened from the standard 80 B/call to 256 B/call: BCL
-        // `decimal.Parse(string, IFormatProvider)` allocates ~160 B/call for the
-        // internal NumberBuffer + parse state when given a non-Invariant culture
-        // (CultureInfo.GetCultureInfo itself is cached, but the parse path is not
-        // alloc-free for `decimal`). The destination record itself is ~24 B; the
-        // remainder is BCL overhead inherent to `decimal.Parse` with a culture.
-        AllocationGate.AssertBudget(256, 1000, () => _ = BudgetCultureFixtures.Map(src), "[Map] with culture");
+        // 64 B: the destination record plus what decimal.Parse with a non-invariant culture allocates in
+        // the BCL. The hand-built version calls the same Parse, so the mapping adds nothing. Was 256 B.
+        AssertExact(64, 1000, () => s_sink = BudgetCultureFixtures.Map(src),
+            () => s_sink = new BudgetCultureDst(decimal.Parse(src.Amount, System.Globalization.CultureInfo.GetCultureInfo("nl-NL"))),
+            "[Map] with culture");
     }
 
     [Fact]
-    public void Map_Polymorphic_Dispatch_WithinBudget()
+    public void Map_Polymorphic_Dispatch_AllocatesExactlyTheDestination()
     {
         BudgetAnimal cat = new BudgetCat("Whiskers");
-        AllocationGate.AssertBudget(96, 1000, () => _ = BudgetPolymorphicFixtures.Map(cat), "[PolymorphicMap] dispatch");
+        // 24 B: the BudgetCatDto record; the type switch allocates nothing. Was 96 B.
+        AssertExact(24, 1000, () => s_sink = BudgetPolymorphicFixtures.Map(cat),
+            () => s_sink = new BudgetCatDto(((BudgetCat)cat).Name), "[PolymorphicMap] dispatch");
     }
 
     [Fact]
-    public void Map_List_Overload_WithinBudget()
+    public void Map_List_Overload_AllocatesExactlyTheDestination()
     {
-        // 50-element list. Baseline: ~24 B/dst record × 50 = 1200 B; +List<T> internal
-        // T[] backing array (50 × 8 ref + 24 header ≈ 424 B) + List<T> object header
-        // (~40 B) + per-call closure/state ≈ ~2056 B/call measured on .NET 10.
-        // Budget raised from 2048 → 2200 to accommodate the backing-array overhead
-        // that the original estimate underweighted (List<T>(capacity) allocates the
-        // backing T[] eagerly, not just the List wrapper).
+        // 2056 B: a List with capacity 50 (32 B list, 424 B array) plus 50 Order records of 32 B.
+        // The overload sizes the list up front, so it matches a hand-written loop. Was 2200 B.
         var src = new System.Collections.Generic.List<OrderRequest>();
         for (int i = 0; i < 50; i++) src.Add(new OrderRequest(i, "n"));
-        AllocationGate.AssertBudget(2200, 200, () => _ = BudgetMappings.Map(src), "[Map] List<T> overload (50 elements)");
+        AssertExact(2056, 200, () => s_sink = BudgetMappings.Map(src),
+            () =>
+            {
+                var list = new System.Collections.Generic.List<Order>(src.Count);
+                for (var i = 0; i < src.Count; i++) list.Add(new Order(src[i].Id, src[i].Notes));
+                s_sink = list;
+            },
+            "[Map] List<T> overload (50 elements)");
     }
 
     [Fact]
-    public void Map_IEnumerable_Overload_WithinBudget_Lazy()
+    public void Map_IEnumerable_Overload_AllocatesExactlyTheLazyIterator()
     {
-        // IEnumerable overload returns Enumerable.Select — zero iteration at call time.
-        // Measured ~72 B/call on .NET 10: the SelectIListIterator<TSource, TResult>
-        // class itself is ~56 B (header + 3 fields + a Func<,> reference), and the
-        // captured Func<OrderRequest, Order> delegate adds another ~16 B in some
-        // codepaths. Budget raised from 64 → 96 (50% headroom over measured).
+        // 72 B: the Enumerable.Select iterator over a list, the same as a hand-written Select with a
+        // static lambda. Nothing is enumerated at call time. Was 96 B.
         var src = new System.Collections.Generic.List<OrderRequest>();
         for (int i = 0; i < 50; i++) src.Add(new OrderRequest(i, "n"));
-        AllocationGate.AssertBudget(96, 1000,
-            () => _ = BudgetMappings.Map((System.Collections.Generic.IEnumerable<OrderRequest>)src),
+        AssertExact(72, 1000, () => s_sink = BudgetMappings.Map((System.Collections.Generic.IEnumerable<OrderRequest>)src),
+            () => s_sink = System.Linq.Enumerable.Select(src, static r => new Order(r.Id, r.Notes)),
             "[Map] IEnumerable<T> overload (lazy, no enumeration)");
     }
 
-    // ---- 3 v1.4-extension feature budgets ----
+    // ---- v1.4-extension features ----
 
     [Fact]
-    public void Map_CycleSafe_Allocates_Within_Budget()
+    public void Map_CycleSafe_AllocatesExactlyTheTrackerAndDestination()
     {
-        // Cycle-safe Map allocates a Dictionary<object, object> per entry call.
-        // Budget: ~512B per call (Dictionary overhead + 1-2 entries for small graphs).
+        // 248 B: the tracker Dictionary with its buckets and entries after one Add
+        // (the cost of one hand-built tracker) plus the NodeDst. Was 512 B.
         var src = new NodeSrc { Name = "x" };
         src.Self = src;
-        AllocationGate.AssertBudget(512, 100, () => _ = NodeMappings.Map(src), "[CycleSafe] Map self-cycle");
+        AssertExact(248, 100, () => s_sink = NodeMappings.Map(src),
+            () =>
+            {
+                var tracker = new System.Collections.Generic.Dictionary<object, object>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+                var dst = new NodeDst { Name = src.Name };
+                tracker.Add(src, dst);
+                dst.Self = dst;
+                s_sink = dst;
+            },
+            "[CycleSafe] Map self-cycle");
     }
 
     [Fact]
-    public void Map_DeepClone_Collection_Allocates_Within_Budget()
+    public void Map_DeepClone_Collection_AllocatesExactlyTheClone()
     {
-        // 50-element list deep-clone. Budget similar to v1.3 collection overload.
+        // 2088 B: the DcDst, a List<Tag> sized to 50 and 50 cloned Tag objects; the same as a
+        // hand-written clone. Was 4096 B.
         var src = new DcSrc { OrderId = 1, Tags = new System.Collections.Generic.List<Tag>() };
         for (int i = 0; i < 50; i++) src.Tags.Add(new() { Name = "t", Id = i });
-        AllocationGate.AssertBudget(4096, 100, () => _ = DcMappings.Map(src), "[DeepClone] Map List(50)");
+        AssertExact(2088, 100, () => s_sink = DcMappings.Map(src),
+            () =>
+            {
+                var tags = new System.Collections.Generic.List<Tag>(src.Tags.Count);
+                for (var i = 0; i < src.Tags.Count; i++) tags.Add(new Tag { Name = src.Tags[i].Name, Id = src.Tags[i].Id });
+                s_sink = new DcDst { OrderId = src.OrderId, Tags = tags };
+            },
+            "[DeepClone] Map List(50)");
     }
 
     [Fact]
     public void Projection_Static_Property_Is_ZeroAlloc_On_Access()
     {
         // The static property itself is allocated once at class init; accessing it should not allocate.
-        AllocationGate.AssertBudget(0, 1000, () => _ = ProjMappings.Projection, "Projection property access");
+        Assert.Equal(0, AllocationGate.MeasureBytesPerCall(1000, () => s_sink = ProjMappings.Projection));
     }
 
-    // ---- v1.5 DeepClone+CycleSafe combined-path budget ----
+    // ---- v1.5 DeepClone+CycleSafe combined path ----
 
     [Fact]
-    public void DeepCloneCycleSafe_TenNodeGraph_AbsorbsBudget()
+    public void DeepCloneCycleSafe_TenNodeGraph_AllocatesExactlyTheTrackerAndClone()
     {
-        // Single tracker allocation + dictionary growth dominates. Expected ballpark:
-        //   - 1 Dictionary<object,object> alloc + initial bucket array (~512 B typical for cap 0).
-        //   - 1 alloc per node in the graph (10 here).
-        //   - 1 dictionary entry per node.
-        // A 4096 B budget at 1000 iterations gives ample headroom; tighten in a follow-up
-        // PR after baselining benchmark output.
+        // 1312 B: the tracker, grown to hold 10 entries, plus 10 cloned nodes. A hand-built walk of
+        // the ring with the same kind of tracker allocates the same. Was 4096 B.
         var root = BuildTenNodeCyclicGraph();
 
-        AllocationGate.AssertBudget(4096, 1000,
-            () => _ = AllocationBudgetMappers.Map(root),
+        AssertExact(1312, 1000, () => s_sink = AllocationBudgetMappers.Map(root),
+            () =>
+            {
+                var tracker = new System.Collections.Generic.Dictionary<object, object>(System.Collections.Generic.ReferenceEqualityComparer.Instance);
+                var rootDst = new AllocBudgetNode { Id = root.Id };
+                tracker.Add(root, rootDst);
+                var cur = root.Next;
+                var curDst = rootDst;
+                while (!ReferenceEquals(cur, root))
+                {
+                    var next = new AllocBudgetNode { Id = cur!.Id };
+                    tracker.Add(cur, next);
+                    curDst.Next = next;
+                    curDst = next;
+                    cur = cur.Next;
+                }
+                curDst.Next = rootDst;
+                s_sink = rootDst;
+            },
             "CycleSafeMappers.Map (DeepClone+CycleSafe, 10-node cyclic graph)");
     }
 
@@ -327,5 +386,17 @@ public class AllocationBudgetTests
         for (int i = 0; i < 10; i++) nodes[i] = new AllocBudgetNode { Id = i };
         for (int i = 0; i < 10; i++) nodes[i].Next = nodes[(i + 1) % 10];   // ring cycle.
         return nodes[0];
+    }
+
+    /// <summary>
+    /// The generated call allocates exactly <paramref name="expected"/> bytes, and so does the
+    /// hand-built destination, so the figure is the cost of the destination and nothing else.
+    /// </summary>
+    private static void AssertExact(long expected, int iterations, Action generated, Action handBuilt, string label)
+    {
+        Assert.True(expected == AllocationGate.MeasureBytesPerCall(iterations, handBuilt),
+            $"{label}: the hand-built destination does not allocate {expected} B");
+        var actual = AllocationGate.MeasureBytesPerCall(iterations, generated);
+        Assert.True(expected == actual, $"{label}: allocates {actual} B per call, expected {expected} B");
     }
 }

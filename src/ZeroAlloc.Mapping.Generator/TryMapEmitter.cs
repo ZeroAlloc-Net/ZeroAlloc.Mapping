@@ -377,7 +377,9 @@ internal static class TryMapEmitter
         EmitTryMapCollectionMaterialized(sb, resultEnumType, srcFqn, dstFqn,
             srcCollection: "global::System.Collections.Generic.IEnumerable<" + srcFqn + ">",
             countMember: null,
-            builderInit: "var __dst = new global::System.Collections.Generic.List<" + dstFqn + ">();",
+            builderInit: "var __dst = global::System.Linq.Enumerable.TryGetNonEnumeratedCount(src, out var __capacity)\n"
+                + "            ? new global::System.Collections.Generic.List<" + dstFqn + ">(__capacity)\n"
+                + "            : new global::System.Collections.Generic.List<" + dstFqn + ">();",
             appendItem: "__dst.Add(__r.Value);");
 
         EmitTryMapCollectionMaterialized(sb, resultRoListType, srcFqn, dstFqn,
@@ -395,14 +397,15 @@ internal static class TryMapEmitter
         sb.Append("        if (src is null) return ").Append(resultType)
           .Append(".Failure(new global::ZeroAlloc.Mapping.MappingError(\"mapping.source.null\", \"(root)\"));\n");
         sb.Append("        ").Append(builderInit).Append("\n");
-        sb.Append("        var __failures = new global::System.Collections.Generic.List<global::ZeroAlloc.Mapping.MappingError>();\n");
+        // The failure list exists only once an element fails, so the happy path allocates none.
+        sb.Append("        global::System.Collections.Generic.List<global::ZeroAlloc.Mapping.MappingError>? __failures = null;\n");
 
         if (countMember is not null)
         {
             sb.Append("        for (int i = 0; i < src.").Append(countMember).Append("; i++)\n        {\n");
             sb.Append("            var __r = TryMap(src[i]);\n");
             sb.Append("            if (__r.IsSuccess) ").Append(appendItem).Append("\n");
-            sb.Append("            else __failures.Add(new global::ZeroAlloc.Mapping.MappingError(__r.Error.Code, \"[\" + i + \"]\" + (__r.Error.PropertyPath == \"(root)\" ? \"\" : \".\" + __r.Error.PropertyPath), __r.Error.Reason, __r.Error.Children));\n");
+            sb.Append("            else (__failures ??= new global::System.Collections.Generic.List<global::ZeroAlloc.Mapping.MappingError>()).Add(new global::ZeroAlloc.Mapping.MappingError(__r.Error.Code, \"[\" + i + \"]\" + (__r.Error.PropertyPath == \"(root)\" ? \"\" : \".\" + __r.Error.PropertyPath), __r.Error.Reason, __r.Error.Children));\n");
             sb.Append("        }\n");
         }
         else
@@ -411,12 +414,12 @@ internal static class TryMapEmitter
             sb.Append("        foreach (var __item in src)\n        {\n");
             sb.Append("            var __r = TryMap(__item);\n");
             sb.Append("            if (__r.IsSuccess) ").Append(appendItem).Append("\n");
-            sb.Append("            else __failures.Add(new global::ZeroAlloc.Mapping.MappingError(__r.Error.Code, \"[\" + __i + \"]\" + (__r.Error.PropertyPath == \"(root)\" ? \"\" : \".\" + __r.Error.PropertyPath), __r.Error.Reason, __r.Error.Children));\n");
+            sb.Append("            else (__failures ??= new global::System.Collections.Generic.List<global::ZeroAlloc.Mapping.MappingError>()).Add(new global::ZeroAlloc.Mapping.MappingError(__r.Error.Code, \"[\" + __i + \"]\" + (__r.Error.PropertyPath == \"(root)\" ? \"\" : \".\" + __r.Error.PropertyPath), __r.Error.Reason, __r.Error.Children));\n");
             sb.Append("            __i++;\n");
             sb.Append("        }\n");
         }
 
-        sb.Append("        if (__failures.Count > 0) return ").Append(resultType)
+        sb.Append("        if (__failures is not null) return ").Append(resultType)
           .Append(".Failure(new global::ZeroAlloc.Mapping.MappingError(\"mapping.collection.elements_failed\", \"(root)\", __failures.Count + \" of \" + ");
         sb.Append(countMember is not null ? "src." + countMember : "__i");
         sb.Append(" + \" elements failed\", __failures));\n");

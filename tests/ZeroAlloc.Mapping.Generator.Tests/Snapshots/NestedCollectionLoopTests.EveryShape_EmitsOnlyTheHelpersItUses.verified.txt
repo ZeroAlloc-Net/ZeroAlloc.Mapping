@@ -9,14 +9,14 @@ partial class M
     {
         global::System.ArgumentNullException.ThrowIfNull(src);
         var __dst = new global::App.Dst(
-            AsList: __MapToList<global::App.ItemSrc, global::App.ItemDst>(src.AsList, static x => Map(x)),
-            AsArray: __MapToArray<global::App.ItemSrc, global::App.ItemDst>(src.AsArray, static x => Map(x)),
-            AsIList: __MapToList<global::App.ItemSrc, global::App.ItemDst>(src.AsIList, static x => Map(x)),
-            AsReadOnlyList: __MapToList<global::App.ItemSrc, global::App.ItemDst>(src.AsReadOnlyList, static x => Map(x)),
-            AsCollection: __MapToList<global::App.ItemSrc, global::App.ItemDst>(src.AsCollection, static x => Map(x)),
-            AsEnumerable: __MapToList<global::App.ItemSrc, global::App.ItemDst>(src.AsEnumerable, static x => Map(x)),
-            ListToArray: __MapToArray<global::App.ItemSrc, global::App.ItemDst>(src.ListToArray, static x => Map(x)),
-            EnumerableToArray: __MapToArray<global::App.ItemSrc, global::App.ItemDst>(src.EnumerableToArray, static x => Map(x))
+            AsList: __MapToList0(src.AsList),
+            AsArray: __MapToArray1(src.AsArray),
+            AsIList: __MapToList2(src.AsIList),
+            AsReadOnlyList: __MapToList3(src.AsReadOnlyList),
+            AsCollection: __MapToList4(src.AsCollection),
+            AsEnumerable: __MapToList4(src.AsEnumerable),
+            ListToArray: __MapToArray5(src.ListToArray),
+            EnumerableToArray: __MapToArray6(src.EnumerableToArray)
         );
         return __dst;
     }
@@ -28,84 +28,105 @@ partial class M
         );
         return __dst;
     }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.List<TSrc> src, global::System.Func<TSrc, TDst> map)
+    private static global::System.Collections.Generic.List<global::App.ItemDst> __MapToList0(global::System.Collections.Generic.List<global::App.ItemSrc> src)
     {
         global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new global::System.Collections.Generic.List<TDst>(src.Count);
-        for (int i = 0; i < src.Count; i++)
-            __dst.Add(map(src[i]));
-        return __dst;
-    }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.IList<TSrc> src, global::System.Func<TSrc, TDst> map)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new global::System.Collections.Generic.List<TDst>(src.Count);
-        for (int i = 0; i < src.Count; i++)
-            __dst.Add(map(src[i]));
-        return __dst;
-    }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.IReadOnlyList<TSrc> src, global::System.Func<TSrc, TDst> map)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new global::System.Collections.Generic.List<TDst>(src.Count);
-        for (int i = 0; i < src.Count; i++)
-            __dst.Add(map(src[i]));
-        return __dst;
-    }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.IEnumerable<TSrc> src, global::System.Func<TSrc, TDst> map)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(src);
-        if (src is global::System.Collections.Generic.IList<TSrc> __list)
+        var __dst = new global::System.Collections.Generic.List<global::App.ItemDst>(src.Count);
+        for (int __i = 0; __i < src.Count; __i++)
         {
-            var __fromList = new global::System.Collections.Generic.List<TDst>(__list.Count);
-            for (int i = 0; i < __list.Count; i++)
-                __fromList.Add(map(__list[i]));
+            global::App.ItemSrc x = src[__i];
+            __dst.Add(Map(x));
+        }
+        return __dst;
+    }
+    private static global::App.ItemDst[] __MapToArray1(global::App.ItemSrc[] src)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(src);
+        var __dst = new global::App.ItemDst[src.Length];
+        for (int __i = 0; __i < src.Length; __i++)
+        {
+            global::App.ItemSrc x = src[__i];
+            __dst[__i] = Map(x);
+        }
+        return __dst;
+    }
+    private static global::System.Collections.Generic.List<global::App.ItemDst> __MapToList2(global::System.Collections.Generic.IList<global::App.ItemSrc> src)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(src);
+        var __dst = new global::System.Collections.Generic.List<global::App.ItemDst>(src.Count);
+        for (int __i = 0; __i < src.Count; __i++)
+        {
+            global::App.ItemSrc x = src[__i];
+            __dst.Add(Map(x));
+        }
+        return __dst;
+    }
+    private static global::System.Collections.Generic.List<global::App.ItemDst> __MapToList3(global::System.Collections.Generic.IReadOnlyList<global::App.ItemSrc> src)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(src);
+        var __dst = new global::System.Collections.Generic.List<global::App.ItemDst>(src.Count);
+        for (int __i = 0; __i < src.Count; __i++)
+        {
+            global::App.ItemSrc x = src[__i];
+            __dst.Add(Map(x));
+        }
+        return __dst;
+    }
+    private static global::System.Collections.Generic.List<global::App.ItemDst> __MapToList4(global::System.Collections.Generic.IEnumerable<global::App.ItemSrc> src)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(src);
+        if (src is global::System.Collections.Generic.IList<global::App.ItemSrc> __list)
+        {
+            var __fromList = new global::System.Collections.Generic.List<global::App.ItemDst>(__list.Count);
+            for (int __i = 0; __i < __list.Count; __i++)
+            {
+                global::App.ItemSrc x = __list[__i];
+                __fromList.Add(Map(x));
+            }
             return __fromList;
         }
         var __dst = global::System.Linq.Enumerable.TryGetNonEnumeratedCount(src, out var __capacity)
-            ? new global::System.Collections.Generic.List<TDst>(__capacity)
-            : new global::System.Collections.Generic.List<TDst>();
-        foreach (var __e in src)
-            __dst.Add(map(__e));
+            ? new global::System.Collections.Generic.List<global::App.ItemDst>(__capacity)
+            : new global::System.Collections.Generic.List<global::App.ItemDst>();
+        foreach (global::App.ItemSrc x in src)
+            __dst.Add(Map(x));
         return __dst;
     }
-    private static TDst[] __MapToArray<TSrc, TDst>(global::System.Collections.Generic.List<TSrc> src, global::System.Func<TSrc, TDst> map)
+    private static global::App.ItemDst[] __MapToArray5(global::System.Collections.Generic.List<global::App.ItemSrc> src)
     {
         global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new TDst[src.Count];
-        for (int i = 0; i < src.Count; i++)
-            __dst[i] = map(src[i]);
-        return __dst;
-    }
-    private static TDst[] __MapToArray<TSrc, TDst>(TSrc[] src, global::System.Func<TSrc, TDst> map)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new TDst[src.Length];
-        for (int i = 0; i < src.Length; i++)
-            __dst[i] = map(src[i]);
-        return __dst;
-    }
-    private static TDst[] __MapToArray<TSrc, TDst>(global::System.Collections.Generic.IEnumerable<TSrc> src, global::System.Func<TSrc, TDst> map)
-    {
-        global::System.ArgumentNullException.ThrowIfNull(src);
-        if (src is global::System.Collections.Generic.IList<TSrc> __list)
+        var __dst = new global::App.ItemDst[src.Count];
+        for (int __i = 0; __i < src.Count; __i++)
         {
-            var __fromList = new TDst[__list.Count];
-            for (int i = 0; i < __list.Count; i++)
-                __fromList[i] = map(__list[i]);
+            global::App.ItemSrc x = src[__i];
+            __dst[__i] = Map(x);
+        }
+        return __dst;
+    }
+    private static global::App.ItemDst[] __MapToArray6(global::System.Collections.Generic.IEnumerable<global::App.ItemSrc> src)
+    {
+        global::System.ArgumentNullException.ThrowIfNull(src);
+        if (src is global::System.Collections.Generic.IList<global::App.ItemSrc> __list)
+        {
+            var __fromList = new global::App.ItemDst[__list.Count];
+            for (int __i = 0; __i < __list.Count; __i++)
+            {
+                global::App.ItemSrc x = __list[__i];
+                __fromList[__i] = Map(x);
+            }
             return __fromList;
         }
         if (global::System.Linq.Enumerable.TryGetNonEnumeratedCount(src, out var __count))
         {
-            var __array = new TDst[__count];
-            var i = 0;
-            foreach (var __e in src)
-                __array[i++] = map(__e);
+            var __array = new global::App.ItemDst[__count];
+            var __i = 0;
+            foreach (global::App.ItemSrc x in src)
+                __array[__i++] = Map(x);
             return __array;
         }
-        var __dst = new global::System.Collections.Generic.List<TDst>();
-        foreach (var __e in src)
-            __dst.Add(map(__e));
+        var __dst = new global::System.Collections.Generic.List<global::App.ItemDst>();
+        foreach (global::App.ItemSrc x in src)
+            __dst.Add(Map(x));
         return __dst.ToArray();
     }
 }

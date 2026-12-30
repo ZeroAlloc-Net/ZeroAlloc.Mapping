@@ -163,7 +163,7 @@ internal static class CycleSafeDeepCloneEmitter
         var mangled = MangleTypeNameForCall(type);
 
         sb.Append("    private static ").Append(fqn).Append(" __CloneCycleSafe_").Append(mangled)
-          .Append("(").Append(fqn).Append(" src, global::System.Collections.Generic.IDictionary<object, object> tracker)\n");
+          .Append("(").Append(fqn).Append(" src, global::System.Collections.Generic.Dictionary<object, object> tracker)\n");
         sb.Append("    {\n");
         sb.Append("        if (tracker.TryGetValue(src, out var __cached)) return (").Append(fqn).Append(")__cached;\n");
         sb.Append("        var __new = new ").Append(fqn).Append("();\n");

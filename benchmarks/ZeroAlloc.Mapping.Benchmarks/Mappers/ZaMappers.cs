@@ -34,3 +34,7 @@ public static partial class ZaUpdate
 
 [TryMap<ConvSrc, ConvDst>]
 public static partial class ZaTry { }
+
+[Map<LineItem, LineItemDto>]
+[Map<Order, OrderDto>]
+public static partial class ZaOrder { }

@@ -7,7 +7,7 @@ sidebar_position: 15
 
 # Cycle-Safe Mapping
 
-ORM aggregates and event-sourced domains routinely carry back-references — a `Customer` has many `Order`s, each `Order` has a `Customer` reference back to its owner. Mapping that graph with the default `[Map<,>]` recurses until the stack blows. `CycleSafe = true` threads an `IDictionary<object, object>` tracker through the recursion and reuses already-seen destination instances, breaking cycles in O(1) per node.
+ORM aggregates and event-sourced domains routinely carry back-references — a `Customer` has many `Order`s, each `Order` has a `Customer` reference back to its owner. Mapping that graph with the default `[Map<,>]` recurses until the stack blows. `CycleSafe = true` threads a `Dictionary<object, object>` tracker through the recursion and reuses already-seen destination instances, breaking cycles in O(1) per node.
 
 ## The Pattern
 
@@ -55,7 +55,7 @@ public static CustomerDto Map(Customer src)
     return Map(src, __tracker);
 }
 
-internal static CustomerDto Map(Customer src, IDictionary<object, object> tracker)
+internal static CustomerDto Map(Customer src, Dictionary<object, object> tracker)
 {
     if (tracker.TryGetValue(src, out var __existing)) return (CustomerDto)__existing;
     var __dst = new CustomerDto();
@@ -64,7 +64,7 @@ internal static CustomerDto Map(Customer src, IDictionary<object, object> tracke
     __dst.Name = src.Name;
     __dst.Orders = src.Orders is null
         ? null!
-        : __MapToList<Order, OrderDto>(src.Orders, tracker, static (x, tracker) => x is null ? null! : Map(x, tracker));
+        : __MapToList0(src.Orders, tracker);
     return __dst;
 }
 ```

@@ -10,7 +10,7 @@ partial class M
         global::System.ArgumentNullException.ThrowIfNull(src);
         var __dst = new global::MyApp.Dst();
         __dst.OrderId = src.OrderId;
-        __dst.Tags = src.Tags is null ? null! : __MapToList<global::MyApp.Tag, global::MyApp.Tag>(src.Tags, static __e => __e is null ? null! : new global::MyApp.Tag { Name = __e.Name, Id = __e.Id });
+        __dst.Tags = src.Tags is null ? null! : __MapToList0(src.Tags);
         return __dst;
     }
     public static global::System.Collections.Generic.List<global::MyApp.Dst> Map(global::System.Collections.Generic.List<global::MyApp.Src> src)
@@ -42,12 +42,15 @@ partial class M
             __dst[i] = Map(src[i]);
         return __dst;
     }
-    private static global::System.Collections.Generic.List<TDst> __MapToList<TSrc, TDst>(global::System.Collections.Generic.List<TSrc> src, global::System.Func<TSrc, TDst> map)
+    private static global::System.Collections.Generic.List<global::MyApp.Tag> __MapToList0(global::System.Collections.Generic.List<global::MyApp.Tag> src)
     {
         global::System.ArgumentNullException.ThrowIfNull(src);
-        var __dst = new global::System.Collections.Generic.List<TDst>(src.Count);
-        for (int i = 0; i < src.Count; i++)
-            __dst.Add(map(src[i]));
+        var __dst = new global::System.Collections.Generic.List<global::MyApp.Tag>(src.Count);
+        for (int __i = 0; __i < src.Count; __i++)
+        {
+            global::MyApp.Tag __e = src[__i];
+            __dst.Add(__e is null ? null! : new global::MyApp.Tag { Name = __e.Name, Id = __e.Id });
+        }
         return __dst;
     }
 }
