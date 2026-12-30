@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.0.2](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/compare/v2.0.1...v2.0.2) (2026-12-30)
+
+
+### Performance Improvements
+
+* lazy TryMap failures, direct nested collection loops, exact gates ([#236](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/issues/236)) ([8ce2920](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/commit/8ce29202b78773ab561f8eeab00ef2e53780cb0b))
+
 ## [2.0.1](https://github.com/ZeroAlloc-Net/ZeroAlloc.Mapping/compare/v2.0.0...v2.0.1) (2026-11-22)
 
 
